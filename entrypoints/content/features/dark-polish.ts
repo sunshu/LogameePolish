@@ -79,6 +79,19 @@ html[data-lp-dark-active="1"][data-lp-dark-preset] .typora-content strong {
   color: var(--lp-text-heading) !important;
 }
 
+/* 黑夜模式下去掉 h2 刺眼的亮蓝背景块，改为极简下划线排版 */
+html[data-lp-dark-active="1"][data-lp-dark-preset] .typora-content h2 {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-bottom: 8px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid var(--lp-border) !important;
+}
+
 html[data-lp-dark-active="1"][data-lp-dark-preset] .typora-content a {
   color: var(--lp-link) !important;
 }

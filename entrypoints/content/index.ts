@@ -131,11 +131,12 @@ export default defineContentScript({
       }
     };
 
-    // 4. 挂载 Shadow DOM 悬浮条
+    // 4. 挂载 Shadow DOM 悬浮条（overlay 模式彻底脱离 body 文档流）
     const ui = await createShadowRootUi(ctx, {
       name: 'logamee-polish-bar',
-      position: 'inline',
+      position: 'overlay',
       anchor: 'body',
+      zIndex: 2147483640,
       onMount: (container) => {
         const wrapper = document.createElement('div');
         container.append(wrapper);

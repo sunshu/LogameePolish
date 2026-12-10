@@ -106,16 +106,22 @@ export const ReadLaterTab: React.FC<ReadLaterTabProps> = ({
                   </span>
                   <ExternalLink className="h-3 w-3 shrink-0 text-slate-300 opacity-0 transition group-hover:opacity-100 dark:text-slate-500" />
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+                <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400 dark:text-slate-500">
                   {item.courseId && item.lessonId && (
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       课程 {item.courseId} · #{item.lessonId}
                     </span>
                   )}
                   <span className="font-medium text-sky-600 dark:text-sky-400">
-                    进度 {item.progress}%
+                    {item.progress}%
                   </span>
                   <span>{formatTime(item.savedAt)}</span>
+                </div>
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-slate-800 transition-all dark:bg-sky-400"
+                    style={{ width: `${Math.max(4, item.progress)}%` }}
+                  />
                 </div>
               </div>
               <button

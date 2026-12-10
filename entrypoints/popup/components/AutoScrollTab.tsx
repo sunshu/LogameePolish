@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUp, Pause, Play, Radio } from 'lucide-react';
 import type { AutoScrollSettings, PageInfo, ReachBottomAction } from '../../../shared/types';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface AutoScrollTabProps {
   pageInfo: PageInfo | null;
@@ -157,7 +158,7 @@ export const AutoScrollTab: React.FC<AutoScrollTabProps> = ({
 
       {/* 后台持续滚动（防休眠） */}
       <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-        <label className="flex items-center justify-between gap-2 cursor-pointer">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Radio className="h-4 w-4 text-sky-500" />
             <div>
@@ -169,13 +170,11 @@ export const AutoScrollTab: React.FC<AutoScrollTabProps> = ({
               </div>
             </div>
           </div>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={settings.keepAliveInBackground}
-            onChange={(e) => onUpdateAutoScroll({ keepAliveInBackground: e.target.checked })}
-            className="h-4 w-4 accent-slate-900 dark:accent-sky-400 cursor-pointer"
+            onChange={(checked) => onUpdateAutoScroll({ keepAliveInBackground: checked })}
           />
-        </label>
+        </div>
 
         {settings.keepAliveInBackground && (
           <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">

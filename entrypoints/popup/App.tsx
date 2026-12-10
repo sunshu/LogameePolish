@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Monitor, Moon, Settings, Sun } from 'lucide-react';
 import type { BackgroundMessage, ContentMessage, ContentResponse } from '../../shared/messaging';
 import {
@@ -17,11 +17,13 @@ import {
   type ReadLaterItem,
   type ThemeMode,
 } from '../../shared/types';
+import { AppearanceTab } from './components/AppearanceTab';
 import { AutoScrollTab } from './components/AutoScrollTab';
 import { ReadLaterTab } from './components/ReadLaterTab';
 import { SettingsTab } from './components/SettingsTab';
 
-type TabKey = 'read-later' | 'auto-scroll' | 'settings';
+type MainTabKey = 'read-later' | 'auto-scroll' | 'appearance';
+type TabKey = MainTabKey | 'settings';
 
 const THEME_CYCLE: ThemeMode[] = ['system', 'light', 'dark'];
 
@@ -51,6 +53,29 @@ export default function App() {
   const [settings, setSettings] = useState<PolishSettings>(DEFAULT_SETTINGS);
   const [readLaterList, setReadLaterList] = useState<ReadLaterItem[]>([]);
   const [pageInfo, setPageInfo] = useState<PageInfo | null>(null);
+
+  // ViewPager 滑动指示器位置测量
+  const tabRefs = useRef<Record<MainTabKey, HTMLButtonElement | null>>({
+    'read-later': null,
+    'auto-scroll': null,
+    appearance: null,
+  });
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, visible: false });
+
+  useLayoutEffect(() => {
+    if (activeTab === 'settings') {
+      setIndicator((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+    const el = tabRefs.current[activeTab];
+    if (el) {
+      setIndicator({
+        left: el.offsetLeft,
+        width: el.offsetWidth,
+        visible: true,
+      });
+    }
+  }, [activeTab, readLaterList.length, pageInfo?.isScrolling]);
 
   const refreshPageInfo = useCallback(async () => {
     const res = await sendToActiveTab({ type: 'GET_PAGE_INFO' });
@@ -130,28 +155,53 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-[440px] flex-col bg-white p-3 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      {/* 顶部导航栏 */}
-      <header className="flex items-center justify-between rounded-xl bg-slate-100/90 p-1.5 dark:bg-slate-900">
-        <div className="flex items-center gap-1">
+    <div className="flex min-h-[460px] flex-col bg-white px-3.5 pb-3 pt-2.5 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      {/* 顶部 ViewPager 滑动分段导航栏 + 清晰分割线 */}
+      <header className="-mx-3.5 -mt-2.5 flex items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/90 px-3 pt-2 pb-0 dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="relative flex items-center gap-0.5 pb-1.5">
+          {/* 轻盈滑动柔和底块 */}
+          <span
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${indicator.left}px)`,
+              width: indicator.width,
+              opacity: indicator.visible ? 1 : 0,
+            }}
+            className="pointer-events-none absolute bottom-1.5 top-0 left-0 rounded-lg bg-white/90 shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5 transition-all duration-200 ease-out dark:bg-slate-800/85 dark:ring-white/10"
+          />
+
+          {/* 底部 ViewPager 滑动指示条 */}
+          <span
+            aria-hidden="true"
+            style={{
+              transform: `translateX(${indicator.left + 12}px)`,
+              width: Math.max(0, indicator.width - 24),
+              opacity: indicator.visible ? 1 : 0,
+            }}
+            className="pointer-events-none absolute -bottom-[1px] left-0 h-[2.5px] rounded-full bg-slate-900 transition-all duration-200 ease-out dark:bg-sky-400"
+          />
+
           <button
+            ref={(el) => {
+              tabRefs.current['read-later'] = el;
+            }}
             type="button"
             onClick={() => setActiveTab('read-later')}
             className={[
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer',
+              'relative z-10 flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer',
               activeTab === 'read-later'
-                ? 'bg-slate-900 text-white shadow-sm dark:bg-sky-500 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
+                ? 'font-semibold text-slate-900 dark:text-white'
+                : 'font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
             ].join(' ')}
           >
-            稍后阅读
+            <span>稍后阅读</span>
             {readLaterList.length > 0 && (
               <span
                 className={[
-                  'ml-1.5 rounded-full px-1.5 py-0.2 text-[10px]',
+                  'rounded-full px-1.5 text-[10px] font-medium transition-colors',
                   activeTab === 'read-later'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                    ? 'bg-slate-900 text-white dark:bg-sky-500 dark:text-white'
+                    : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
                 ].join(' ')}
               >
                 {readLaterList.length}
@@ -160,26 +210,45 @@ export default function App() {
           </button>
 
           <button
+            ref={(el) => {
+              tabRefs.current['auto-scroll'] = el;
+            }}
             type="button"
             onClick={() => setActiveTab('auto-scroll')}
             className={[
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer',
+              'relative z-10 flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer',
               activeTab === 'auto-scroll'
-                ? 'bg-slate-900 text-white shadow-sm dark:bg-sky-500 dark:text-white'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
+                ? 'font-semibold text-slate-900 dark:text-white'
+                : 'font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
             ].join(' ')}
           >
-            自动滚动
+            <span>自动滚动</span>
             {pageInfo?.isScrolling && (
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             )}
+          </button>
+
+          <button
+            ref={(el) => {
+              tabRefs.current.appearance = el;
+            }}
+            type="button"
+            onClick={() => setActiveTab('appearance')}
+            className={[
+              'relative z-10 rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer',
+              activeTab === 'appearance'
+                ? 'font-semibold text-slate-900 dark:text-white'
+                : 'font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200',
+            ].join(' ')}
+          >
+            外观美化
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="mb-1.5 flex items-center gap-1 border-l border-slate-200 pl-2 dark:border-slate-800">
           <button
             type="button"
-            title={`外观主题：${THEME_LABEL[settings.theme]}（点击切换）`}
+            title={`插件主题：${THEME_LABEL[settings.theme]}（点击切换）`}
             onClick={handleCycleTheme}
             className="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 cursor-pointer"
           >
@@ -228,6 +297,10 @@ export default function App() {
             onScrollToTop={handleScrollToTop}
             onUpdateAutoScroll={(patch) => handleUpdateSettings({ autoScroll: patch })}
           />
+        )}
+
+        {activeTab === 'appearance' && (
+          <AppearanceTab settings={settings} onUpdateSettings={handleUpdateSettings} />
         )}
 
         {activeTab === 'settings' && (
