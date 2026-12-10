@@ -237,7 +237,7 @@ export default function App() {
 
       {/* 底部极简标识 */}
       <footer className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80 dark:text-slate-500">
-        <span>Logamee Polish v0.2.0</span>
+        <span>Logamee Polish v0.1.0</span>
         <span>{pageInfo?.isLogamee ? '已连接 logamee.com' : '未在目标站点'}</span>
       </footer>
     </div>
