@@ -1,6 +1,6 @@
 {
   "name": "logamee-polish",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Logamee 课程阅读体验增强插件：自动滚动、稍后阅读、右键恢复与页内快捷工具",
   "type": "module",

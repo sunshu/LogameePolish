@@ -6,7 +6,7 @@ export default defineConfig({
   manifest: {
     name: 'Logamee Polish',
     description: 'Logamee 课程阅读体验增强：前后台自动滚动、稍后阅读进度书签、恢复右键与页内快捷工具',
-    version: '0.1.0',
+    version: '0.2.0',
     permissions: ['storage', 'tabs', 'contextMenus'],
     host_permissions: ['https://www.logamee.com/*', 'https://logamee.com/*'],
     icons: {

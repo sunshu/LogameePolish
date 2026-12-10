@@ -2,10 +2,21 @@ import './style.css';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import type { ContentMessage, ContentResponse } from '../../shared/messaging';
-import { getSettings, onReadLaterChange, onSettingsChange } from '../../shared/storage';
-import { DEFAULT_SETTINGS, type PageInfo, type PolishSettings } from '../../shared/types';
+import {
+  getSettings,
+  onReadLaterChange,
+  onSettingsChange,
+  saveSettings,
+} from '../../shared/storage';
+import {
+  DEFAULT_SETTINGS,
+  type PageInfo,
+  type PolishSettings,
+} from '../../shared/types';
 import { FloatingBar } from './FloatingBar';
 import { createAutoScrollFeature } from './features/auto-scroll';
+import { createDarkPolishFeature } from './features/dark-polish';
+import { createLayoutPolishFeature } from './features/layout-polish';
 import {
   isCurrentPageSaved,
   saveCurrentPageToReadLater,
@@ -39,15 +50,45 @@ export default defineContentScript({
       });
     }
 
-    // 2. 悬浮条 React 状态桥接
+    // 2. 悬浮条 React 状态桥接（含深色模式自动检测）
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const resolveIsDark = (theme: PolishSettings['theme']): boolean => {
+      if (theme === 'dark') return true;
+      if (theme === 'light') return false;
+      const html = document.documentElement;
+      if (html.classList.contains('dark') || html.getAttribute('data-theme') === 'dark') {
+        return true;
+      }
+      if (html.classList.contains('light') || html.getAttribute('data-theme') === 'light') {
+        return false;
+      }
+      return mediaQuery.matches;
+    };
+
     let toastTimer: ReturnType<typeof setTimeout> | null = null;
     let uiState = {
       visible: settings.showFloatingBar,
+      isDark: resolveIsDark(settings.theme),
       isScrolling: false,
       isSaved: await isCurrentPageSaved(),
       toast: null as string | null,
     };
     let renderFloatingBar: (() => void) | null = null;
+
+    const syncTheme = () => {
+      const nextDark = resolveIsDark(settings.theme);
+      if (nextDark !== uiState.isDark) {
+        uiState.isDark = nextDark;
+        renderFloatingBar?.();
+      }
+    };
+
+    const themeObserver = new MutationObserver(syncTheme);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    });
+    mediaQuery.addEventListener('change', syncTheme);
 
     const showToast = (message: string) => {
       uiState.toast = message;
@@ -64,7 +105,9 @@ export default defineContentScript({
       renderFloatingBar?.();
     };
 
-    // 3. 初始化自动滚动控制器
+    // 3. 初始化自动滚动、网站夜间护眼优化与布局美化
+    const darkPolish = createDarkPolishFeature(settings.darkPolish);
+    const layoutPolish = createLayoutPolishFeature(settings.layoutPolish);
     const autoScroll = createAutoScrollFeature(settings.autoScroll, {
       onStateChange: (running) => {
         uiState.isScrolling = running;
@@ -106,6 +149,7 @@ export default defineContentScript({
           root.render(
             React.createElement(FloatingBar, {
               visible: shouldShow,
+              isDark: uiState.isDark,
               isScrolling: uiState.isScrolling,
               isSaved: uiState.isSaved,
               toast: uiState.toast,
@@ -133,7 +177,10 @@ export default defineContentScript({
       settings = next;
       unlockMenu.setMode(next.unlockContextMenu);
       autoScroll.updateSettings(next.autoScroll);
+      darkPolish.update(next.darkPolish);
+      layoutPolish.update(next.layoutPolish);
       uiState.visible = next.showFloatingBar;
+      uiState.isDark = resolveIsDark(next.theme);
       renderFloatingBar?.();
     });
 
@@ -141,9 +188,60 @@ export default defineContentScript({
       void syncSavedState();
     });
 
-    // 6. 快捷键监听（Alt+S 自动滚动，Alt+B 稍后阅读）
+    // 6. 快捷键监听（Alt+S 自动滚动，Alt+B 稍后阅读，Alt+-/= 调速，Alt+T 切换白天/黑夜）
+    const SPEED_STEP = 20;
+    const MIN_SPEED = 20;
+    const MAX_SPEED = 300;
+
+    const toggleSiteDayNight = () => {
+      const candidates = Array.from(
+        document.querySelectorAll('button, [role="button"]'),
+      ) as HTMLElement[];
+
+      const keywords = ['暗黑', '深色', '夜间', '黑夜', '浅色', '日间', '亮色', '白天'];
+      const themeBtn = candidates.find((el) => {
+        if (el.closest('logamee-polish-bar')) return false;
+        const text = (el.textContent || '').trim();
+        const title = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+        return keywords.some(
+          (k) => text === k || (text.length <= 6 && text.includes(k)) || title.includes(k),
+        );
+      });
+
+      if (themeBtn) {
+        themeBtn.click();
+      } else {
+        document.documentElement.classList.toggle('dark');
+      }
+
+      setTimeout(() => {
+        const html = document.documentElement;
+        const isDark =
+          html.classList.contains('dark') ||
+          html.getAttribute('data-theme') === 'dark' ||
+          document.body?.classList.contains('dark');
+        showToast(isDark ? '已切换至黑夜模式' : '已切换至白天模式');
+      }, 60);
+    };
+
+    const adjustScrollSpeed = async (delta: number) => {
+      const currentSpeed = settings.autoScroll.speed;
+      const nextSpeed = Math.min(MAX_SPEED, Math.max(MIN_SPEED, currentSpeed + delta));
+      if (nextSpeed === currentSpeed) {
+        showToast(
+          delta < 0
+            ? `已是最慢速度（${MIN_SPEED} px/秒）`
+            : `已是最快速度（${MAX_SPEED} px/秒）`,
+        );
+        return;
+      }
+      settings = await saveSettings({ autoScroll: { speed: nextSpeed } });
+      autoScroll.updateSettings(settings.autoScroll);
+      showToast(`滚动速度：${nextSpeed} px/秒`);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -154,6 +252,22 @@ export default defineContentScript({
         return;
       }
 
+      // 减速：Alt + -（主键盘或小键盘）
+      if (e.key === '-' || e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        e.preventDefault();
+        void adjustScrollSpeed(-SPEED_STEP);
+        return;
+      }
+
+      // 加速：Alt + = 或 Alt + +（主键盘或小键盘）
+      if (e.key === '=' || e.key === '+' || e.code === 'Equal' || e.code === 'NumpadAdd') {
+        e.preventDefault();
+        void adjustScrollSpeed(SPEED_STEP);
+        return;
+      }
+
+      if (e.shiftKey) return;
+
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
@@ -161,6 +275,9 @@ export default defineContentScript({
       } else if (key === 'b') {
         e.preventDefault();
         void handleSaveCurrentPage();
+      } else if (key === 't') {
+        e.preventDefault();
+        toggleSiteDayNight();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -171,6 +288,7 @@ export default defineContentScript({
       if (window.location.href === lastHref) return;
       lastHref = window.location.href;
       autoScroll.onRouteChange();
+      layoutPolish.onRouteChange();
       void syncSavedState();
       void tryRestorePendingReadLater(showToast);
       // 给 SPA 一点渲染时间再刷新悬浮条显隐
@@ -276,11 +394,15 @@ export default defineContentScript({
 
     ctx.onInvalidated(() => {
       clearInterval(routeCheckTimer);
+      themeObserver.disconnect();
+      mediaQuery.removeEventListener('change', syncTheme);
       window.removeEventListener('popstate', checkRouteChange);
       window.removeEventListener('keydown', onKeyDown);
       chrome.runtime.onMessage.removeListener(onMessage);
       unsubSettings();
       unsubReadLater();
+      layoutPolish.destroy();
+      darkPolish.destroy();
       autoScroll.destroy();
       unlockMenu.destroy();
     });

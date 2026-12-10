@@ -19,6 +19,14 @@ function mergeSettings(raw?: Partial<PolishSettings>): PolishSettings {
       ...DEFAULT_SETTINGS.autoScroll,
       ...(raw.autoScroll ?? {}),
     },
+    darkPolish: {
+      ...DEFAULT_SETTINGS.darkPolish,
+      ...(raw.darkPolish ?? {}),
+    },
+    layoutPolish: {
+      ...DEFAULT_SETTINGS.layoutPolish,
+      ...(raw.layoutPolish ?? {}),
+    },
   };
 }
 
@@ -35,6 +43,14 @@ export async function saveSettings(patch: PolishSettingsPatch): Promise<PolishSe
     autoScroll: {
       ...current.autoScroll,
       ...(patch.autoScroll ?? {}),
+    },
+    darkPolish: {
+      ...current.darkPolish,
+      ...(patch.darkPolish ?? {}),
+    },
+    layoutPolish: {
+      ...current.layoutPolish,
+      ...(patch.layoutPolish ?? {}),
     },
   };
   await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: next });
