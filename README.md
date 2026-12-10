@@ -9,6 +9,10 @@
 
 ## 界面预览
 
+### 沉浸式课程阅读页效果
+![沉浸式课程阅读页](docs/images/page-preview-light.png)
+
+### 插件控制面板
 | 稍后阅读与进度书签 | 前后台自动滚动 | 课程页布局与夜间护眼 |
 | :---: | :---: | :---: |
 | <img src="docs/images/popup-read-later.png" width="260" alt="稍后阅读" /> | <img src="docs/images/popup-auto-scroll.png" width="260" alt="自动滚动" /> | <img src="docs/images/popup-appearance.png" width="260" alt="外观美化" /> |
